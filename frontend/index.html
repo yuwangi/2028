@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>随机点名系统</title>
+    <!-- 引入 Google Fonts 以获得更好的排版效果 -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/css/main.css">
+    <link rel="stylesheet" href="/css/components.css">
+    <style>
+        :root {
+            /* 扁平化配色，无渐变 */
+            --primary-color: #6366f1; /* Indigo 500 */
+            --bg-color: #f3f4f6; /* Gray 100 */
+            --card-bg: #ffffff;
+            --text-primary: #1f2937;
+            --text-secondary: #6b7280;
+            --border-color: #e5e7eb;
+        }
+
+        body {
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg-color); /* 纯色背景 */
+            background-image: radial-gradient(#e5e7eb 1px, transparent 1px); /* 微弱的网格点阵，增加质感但不算渐变色 */
+            background-size: 20px 20px;
+            margin: 0;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .main-container {
+            position: relative;
+            width: 90%;
+            max-width: 800px;
+            background: var(--card-bg);
+            border-radius: 16px;
+            border: 1px solid var(--border-color);
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06); /* 标准投影 */
+            padding: 2.5rem 2rem;
+            text-align: center;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 1.5rem;
+            transition: transform 0.3s ease;
+        }
+
+        .main-container:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+        }
+
+        .header-section {
+            margin-bottom: 0.5rem;
+        }
+
+        .title {
+            font-size: 2.5rem;
+            font-weight: 800;
+            margin: 0;
+            color: var(--primary-color); /* 纯色标题 */
+            letter-spacing: -0.02em;
+        }
+
+        .subtitle {
+            color: var(--text-secondary);
+            font-size: 1rem;
+            margin-top: 0.25rem;
+            font-weight: 500;
+        }
+
+        /* 班级选择器样式优化 */
+        .controls-wrapper {
+            width: 100%;
+            max-width: 360px;
+            position: relative;
+        }
+
+        .class-selector select {
+            width: 100%;
+            padding: 0.8rem 1.2rem;
+            font-size: 1rem;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            background: white;
+            color: var(--text-primary);
+            cursor: pointer;
+            transition: all 0.2s ease;
+            appearance: none;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%236b7280'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M19 9l-7 7-7-7'%3E%3C/path%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: right 1rem center;
+            background-size: 1rem;
+        }
+
+        .class-selector select:hover {
+            border-color: var(--primary-color);
+        }
+
+        .class-selector select:focus {
+            outline: none;
+            border-color: var(--primary-color);
+            box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.1);
+        }
+
+        /* 结果显示区域 - 核心舞台 */
+        .selection-stage {
+            width: 100%;
+            min-height: 180px;
+            background: #f9fafb; /* 极淡的灰色背景 */
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border: 1px solid var(--border-color);
+            position: relative;
+            overflow: hidden;
+            margin: 0.5rem 0;
+        }
+
+        .result-name {
+            font-size: 3.5rem;
+            font-weight: 800;
+            color: var(--primary-color); /* 纯色 */
+            z-index: 10;
+            animation: popIn 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        @keyframes popIn {
+            0% { transform: scale(0.5); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        .rolling-name {
+            font-size: 3rem;
+            font-weight: 700;
+            color: #9ca3af;
+            opacity: 0.8;
+            filter: blur(0.5px);
+        }
+
+        .placeholder-text {
+            color: #9ca3af;
+            font-size: 1rem;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .placeholder-icon {
+            font-size: 2.5rem;
+            opacity: 0.5;
+            margin-bottom: 0.25rem;
+        }
+
+        /* 按钮样式升级 */
+        .action-button {
+            padding: 1rem 3rem;
+            font-size: 1.2rem;
+            font-weight: 600;
+            color: white;
+            background-color: var(--primary-color); /* 纯色背景 */
+            border: none;
+            border-radius: 8px; /* 稍微减小圆角，更显专业 */
+            cursor: pointer;
+            transition: all 0.2s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+
+        .action-button:hover:not(:disabled) {
+            background-color: #4f46e5; /* Indigo 600 */
+            transform: translateY(-1px);
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        }
+
+        .action-button:active:not(:disabled) {
+            transform: translateY(0);
+        }
+
+        .action-button:disabled {
+            background: #d1d5db;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .stats-info {
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+            background: #f3f4f6;
+            padding: 0.4rem 1.2rem;
+            border-radius: 20px;
+            margin-top: -0.5rem;
+        }
+
+        /* 顶部管理员入口 */
+        .admin-entry {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            z-index: 100;
+        }
+
+        .admin-link-btn {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            padding: 8px 16px;
+            background: white;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            color: var(--text-secondary);
+            text-decoration: none;
+            font-weight: 500;
+            font-size: 0.85rem;
+            transition: all 0.2s;
+        }
+
+        .admin-link-btn:hover {
+            border-color: var(--primary-color);
+            color: var(--primary-color);
+            background: #fdfdfd;
+        }
+
+        /* 响应式适配 */
+        @media (max-width: 768px) {
+            .title { font-size: 2rem; }
+            .result-name { font-size: 2.5rem; }
+            .rolling-name { font-size: 2rem; }
+            .main-container { padding: 1.5rem 1rem; width: 95%; gap: 1rem; }
+            .action-button { width: 100%; padding: 0.8rem; }
+            .admin-entry { top: 15px; right: 15px; }
+            .shape { display: none; /* 移动端性能优化 */ }
+        }
+    </style>
+</head>
+<body>
+    <!-- 管理员入口 -->
+    <div class="admin-entry">
+        <a href="/admin/login.html" class="admin-link-btn">
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+            </svg>
+            管理后台
+        </a>
+    </div>
+
+    <div class="main-container">
+        <div class="header-section">
+            <h1 class="title">随机点名</h1>
+            <div class="subtitle">Random Student Selector</div>
+        </div>
+        
+        <div class="controls-wrapper class-selector">
+            <select id="classSelect">
+                <option value="">正在加载班级...</option>
+            </select>
+        </div>
+        
+        <div class="selection-stage">
+            <div class="result-display" id="resultDisplay">
+                <div class="placeholder-text">
+                    <div class="placeholder-icon">🎲</div>
+                    <span>请选择班级开始点名</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="stats-info" id="stats">
+            准备就绪
+        </div>
+        
+        <button class="action-button" id="selectButton" disabled>
+            开始点名
+        </button>
+    </div>
+    
+    <script src="/js/ui.js"></script>
+    <script src="/js/api.js"></script>
+    <script>
+        let currentClassId = null;
+        let isSelecting = false;
+        let allStudents = [];
+        
+        // 加载班级列表
+        async function loadClasses() {
+            try {
+                const result = await API.classes.list();
+                const select = document.getElementById('classSelect');
+                
+                // 清空并重新填充
+                select.innerHTML = '<option value="">请选择班级</option>';
+                
+                result.data.forEach(cls => {
+                    const option = document.createElement('option');
+                    option.value = cls.id;
+                    option.textContent = `${cls.name} (${cls.student_count}人)`;
+                    select.appendChild(option);
+                });
+                
+                // 恢复上次选择的班级
+                const savedClassId = localStorage.getItem('selectedClassId');
+                if (savedClassId) {
+                    // 检查savedClassId是否在当前列表中有效
+                    const exists = Array.from(select.options).some(opt => opt.value == savedClassId);
+                    if (exists) {
+                        select.value = savedClassId;
+                        onClassChange();
+                    }
+                }
+            } catch (error) {
+                const select = document.getElementById('classSelect');
+                select.innerHTML = '<option value="">加载失败</option>';
+                Toast.error('加载班级列表失败: ' + error.message);
+            }
+        }
+        
+        // 班级切换
+        async function onClassChange() {
+            const select = document.getElementById('classSelect');
+            currentClassId = select.value;
+            const display = document.getElementById('resultDisplay');
+            
+            if (currentClassId) {
+                localStorage.setItem('selectedClassId', currentClassId);
+                document.getElementById('selectButton').disabled = false;
+                document.getElementById('selectButton').textContent = '开始点名';
+                display.innerHTML = `
+                    <div class="placeholder-text">
+                        <div class="placeholder-icon">👋</div>
+                        <span>准备好了吗？</span>
+                    </div>
+                `;
+                await loadStudents();
+            } else {
+                localStorage.removeItem('selectedClassId');
+                document.getElementById('selectButton').disabled = true;
+                document.getElementById('stats').textContent = '';
+                display.innerHTML = `
+                    <div class="placeholder-text">
+                        <div class="placeholder-icon">🎲</div>
+                        <span>请选择班级开始点名</span>
+                    </div>
+                `;
+            }
+        }
+        
+        // 加载学生列表
+        async function loadStudents() {
+            try {
+                const result = await API.students.list(currentClassId);
+                allStudents = result.data;
+                updateStats();
+            } catch (error) {
+                Toast.error('加载学生列表失败: ' + error.message);
+            }
+        }
+        
+        // 更新统计信息
+        function updateStats() {
+            const stats = document.getElementById('stats');
+            if (allStudents.length === 0) {
+                stats.textContent = '该班级暂无学生';
+                document.getElementById('selectButton').disabled = true;
+            } else {
+                stats.textContent = `当前班级共有 ${allStudents.length} 名学生`;
+                document.getElementById('selectButton').disabled = false;
+            }
+        }
+        
+        // 随机点名
+        async function selectStudent() {
+            if (isSelecting || !currentClassId) return;
+            
+            if (allStudents.length === 0) {
+                Toast.warning('该班级暂无学生');
+                return;
+            }
+            
+            isSelecting = true;
+            const button = document.getElementById('selectButton');
+            const display = document.getElementById('resultDisplay');
+            
+            button.disabled = true;
+            button.textContent = '抽取中...';
+            
+            // 滚动动画
+            let rollCount = 0;
+            // 加速效果：初始快，后来也许可以慢一点，这里简化为固定速度
+            const rollInterval = setInterval(() => {
+                const randomStudent = allStudents[Math.floor(Math.random() * allStudents.length)];
+                // 使用随机颜色增加趣味性
+                const hue = Math.floor(Math.random() * 360);
+                display.innerHTML = `<div class="rolling-name" style="color: hsl(${hue}, 70%, 60%)">${randomStudent.name}</div>`;
+                rollCount++;
+                
+                if (rollCount >= 25) { // 稍微增加滚动次数
+                    clearInterval(rollInterval);
+                    performSelection();
+                }
+            }, 80); // 稍微加快速度
+        }
+        
+        // 执行抽选
+        async function performSelection() {
+            const display = document.getElementById('resultDisplay');
+            const button = document.getElementById('selectButton');
+            
+            try {
+                const result = await API.selection.select(currentClassId);
+                const student = result.data;
+                
+                // 最终结果展示
+                display.innerHTML = `
+                    <div class="result-name">${student.name}</div>
+                `;
+                
+                // 成功音效（可选，此处仅UI反馈）
+                if (window.navigator && window.navigator.vibrate) {
+                    window.navigator.vibrate(200);
+                }
+                
+                Toast.success('🎉 抽选成功!');
+            } catch (error) {
+                display.innerHTML = `<div style="color: var(--error-color);">抽选失败</div>`;
+                Toast.error('抽选失败: ' + error.message);
+            } finally {
+                isSelecting = false;
+                button.disabled = false;
+                button.textContent = '再次点名';
+            }
+        }
+        
+        // 事件监听
+        document.getElementById('classSelect').addEventListener('change', onClassChange);
+        document.getElementById('selectButton').addEventListener('click', selectStudent);
+        
+        // 初始化
+        loadClasses();
+    </script>
+</body>
+</html>

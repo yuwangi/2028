@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>管理员管理 - 随机点名系统</title>
+    <link rel="stylesheet" href="/css/main.css">
+    <link rel="stylesheet" href="/css/components.css">
+    <link rel="stylesheet" href="/css/admin.css">
+</head>
+<body>
+    <div class="admin-layout">
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <div class="sidebar-title">随机点名系统</div>
+                <div class="sidebar-user" id="currentUser">管理员</div>
+            </div>
+            <ul class="sidebar-menu">
+                <li><a href="/admin/dashboard.html">仪表盘</a></li>
+                <li><a href="/admin/classes.html">班级管理</a></li>
+                <li><a href="/admin/students.html">学生管理</a></li>
+                <li><a href="/admin/selection.html">抽选设置</a></li>
+                <li><a href="/admin/admins.html" class="active">管理员管理</a></li>
+            </ul>
+            <div class="sidebar-footer">
+                <button class="btn btn-secondary btn-block" id="logoutBtn">退出登录</button>
+            </div>
+        </aside>
+        
+        <main class="main-content">
+            <div class="page-header">
+                <h1 class="page-title">管理员管理</h1>
+                <div class="page-actions">
+                    <button class="btn btn-primary" id="addAdminBtn">添加管理员</button>
+                </div>
+            </div>
+            
+            <div class="card">
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>用户名</th>
+                            <th>创建时间</th>
+                            <th>操作</th>
+                        </tr>
+                    </thead>
+                    <tbody id="adminTableBody">
+                        <tr><td colspan="4" class="text-center">加载中...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </main>
+    </div>
+    
+    <script src="/js/ui.js"></script>
+    <script src="/js/api.js"></script>
+    <script>
+        let currentAdminId = null;
+        
+        async function checkAuth() {
+            try {
+                const result = await API.auth.checkAuth();
+                currentAdminId = result.data.id;
+                document.getElementById('currentUser').textContent = result.data.username;
+            } catch (error) {
+                window.location.href = '/admin/login.html';
+            }
+        }
+        
+        async function loadAdmins() {
+            try {
+                const result = await API.admins.list();
+                const tbody = document.getElementById('adminTableBody');
+                
+                if (result.data.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="4" class="text-center">暂无管理员</td></tr>';
+                    return;
+                }
+                
+                tbody.innerHTML = result.data.map(admin => `
+                    <tr>
+                        <td>${admin.id}</td>
+                        <td>${admin.username} ${admin.id == currentAdminId ? '<span class="badge badge-success">当前</span>' : ''}</td>
+                        <td>${new Date(admin.created_at).toLocaleString()}</td>
+                        <td class="table-actions">
+                            ${admin.id != currentAdminId ? `<button class="btn btn-danger" onclick="deleteAdmin(${admin.id}, '${admin.username}')">删除</button>` : '<span style="color: var(--text-secondary);">-</span>'}
+                        </td>
+                    </tr>
+                `).join('');
+            } catch (error) {
+                Toast.error('加载管理员列表失败');
+            }
+        }
+        
+        document.getElementById('addAdminBtn').addEventListener('click', () => {
+            Modal.show({
+                title: '添加管理员',
+                content: `
+                    <div class="form-group">
+                        <label class="form-label">用户名</label>
+                        <input type="text" class="form-input" id="adminUsername" placeholder="请输入用户名">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">密码</label>
+                        <input type="password" class="form-input" id="adminPassword" placeholder="请输入密码">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">确认密码</label>
+                        <input type="password" class="form-input" id="adminPasswordConfirm" placeholder="请再次输入密码">
+                    </div>
+                `,
+                confirmText: '添加',
+                onConfirm: async () => {
+                    const username = document.getElementById('adminUsername').value.trim();
+                    const password = document.getElementById('adminPassword').value.trim();
+                    const passwordConfirm = document.getElementById('adminPasswordConfirm').value.trim();
+                    
+                    if (!username) {
+                        Toast.error('请输入用户名');
+                        throw new Error('Validation failed');
+                    }
+                    
+                    if (!password) {
+                        Toast.error('请输入密码');
+                        throw new Error('Validation failed');
+                    }
+                    
+                    if (password !== passwordConfirm) {
+                        Toast.error('两次密码输入不一致');
+                        throw new Error('Validation failed');
+                    }
+                    
+                    if (password.length < 6) {
+                        Toast.error('密码长度至少6位');
+                        throw new Error('Validation failed');
+                    }
+                    
+                    Loading.show();
+                    try {
+                        await API.admins.create(username, password);
+                        Loading.hide();
+                        Toast.success('添加成功');
+                        loadAdmins();
+                    } catch (error) {
+                        Loading.hide();
+                        Toast.error(error.message);
+                        throw error;
+                    }
+                }
+            });
+        });
+        
+        async function deleteAdmin(id, username) {
+            Modal.confirm('确认删除', `确定要删除管理员"${username}"吗?`, async () => {
+                Loading.show();
+                try {
+                    await API.admins.delete(id);
+                    Loading.hide();
+                    Toast.success('删除成功');
+                    loadAdmins();
+                } catch (error) {
+                    Loading.hide();
+                    Toast.error(error.message);
+                }
+            });
+        }
+        
+        document.getElementById('logoutBtn').addEventListener('click', async () => {
+            Modal.confirm('确认退出', '确定要退出登录吗?', async () => {
+                await API.auth.logout();
+                window.location.href = '/admin/login.html';
+            });
+        });
+        
+        checkAuth();
+        loadAdmins();
+    </script>
+</body>
+</html>

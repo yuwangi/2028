@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>管理仪表盘 - 随机点名系统</title>
+    <link rel="stylesheet" href="/css/main.css">
+    <link rel="stylesheet" href="/css/components.css">
+    <link rel="stylesheet" href="/css/admin.css">
+</head>
+<body>
+    <div class="admin-layout">
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <div class="sidebar-title">随机点名系统</div>
+                <div class="sidebar-user" id="currentUser">管理员</div>
+            </div>
+            
+            <ul class="sidebar-menu">
+                <li><a href="/admin/dashboard.html" class="active">仪表盘</a></li>
+                <li><a href="/admin/classes.html">班级管理</a></li>
+                <li><a href="/admin/students.html">学生管理</a></li>
+                <li><a href="/admin/selection.html">抽选设置</a></li>
+                <li><a href="/admin/admins.html">管理员管理</a></li>
+            </ul>
+            
+            <div class="sidebar-footer">
+                <button class="btn btn-secondary btn-block" id="logoutBtn">退出登录</button>
+            </div>
+        </aside>
+        
+        <main class="main-content">
+            <div class="page-header">
+                <h1 class="page-title">仪表盘</h1>
+            </div>
+            
+            <div class="stats-grid" id="statsGrid">
+                <div class="stat-card">
+                    <div class="stat-label">班级总数</div>
+                    <div class="stat-value" id="classCount">-</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">学生总数</div>
+                    <div class="stat-value" id="studentCount">-</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">管理员数量</div>
+                    <div class="stat-value" id="adminCount">-</div>
+                </div>
+            </div>
+            
+            <div class="card">
+                <div class="card-header">快速操作</div>
+                <div class="flex gap-10">
+                    <a href="/admin/classes.html" class="btn btn-primary">创建班级</a>
+                    <a href="/admin/students.html" class="btn btn-success">添加学生</a>
+                    <a href="/" class="btn btn-secondary">前往点名</a>
+                </div>
+            </div>
+        </main>
+    </div>
+    
+    <script src="/js/ui.js"></script>
+    <script src="/js/api.js"></script>
+    <script>
+        // 检查登录状态
+        async function checkAuth() {
+            try {
+                const result = await API.auth.checkAuth();
+                document.getElementById('currentUser').textContent = result.data.username;
+            } catch (error) {
+                window.location.href = '/admin/login.html';
+            }
+        }
+        
+        // 加载统计数据
+        async function loadStats() {
+            try {
+                const [classes, students, admins] = await Promise.all([
+                    API.classes.list(),
+                    API.students.list(),
+                    API.admins.list()
+                ]);
+                
+                document.getElementById('classCount').textContent = classes.data.length;
+                document.getElementById('studentCount').textContent = students.data.length;
+                document.getElementById('adminCount').textContent = admins.data.length;
+            } catch (error) {
+                Toast.error('加载统计数据失败');
+            }
+        }
+        
+        // 退出登录
+        document.getElementById('logoutBtn').addEventListener('click', async () => {
+            Modal.confirm('确认退出', '确定要退出登录吗?', async () => {
+                try {
+                    await API.auth.logout();
+                    Toast.success('已退出登录');
+                    setTimeout(() => {
+                        window.location.href = '/admin/login.html';
+                    }, 500);
+                } catch (error) {
+                    Toast.error('退出失败');
+                }
+            });
+        });
+        
+        // 初始化
+        checkAuth();
+        loadStats();
+    </script>
+</body>
+</html>

@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>学生管理 - 随机点名系统</title>
+    <link rel="stylesheet" href="/css/main.css">
+    <link rel="stylesheet" href="/css/components.css">
+    <link rel="stylesheet" href="/css/admin.css">
+</head>
+<body>
+    <div class="admin-layout">
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <div class="sidebar-title">随机点名系统</div>
+                <div class="sidebar-user" id="currentUser">管理员</div>
+            </div>
+            <ul class="sidebar-menu">
+                <li><a href="/admin/dashboard.html">仪表盘</a></li>
+                <li><a href="/admin/classes.html">班级管理</a></li>
+                <li><a href="/admin/students.html" class="active">学生管理</a></li>
+                <li><a href="/admin/selection.html">抽选设置</a></li>
+                <li><a href="/admin/admins.html">管理员管理</a></li>
+            </ul>
+            <div class="sidebar-footer">
+                <button class="btn btn-secondary btn-block" id="logoutBtn">退出登录</button>
+            </div>
+        </aside>
+        
+        <main class="main-content">
+            <div class="page-header">
+                <h1 class="page-title">学生管理</h1>
+                <div class="page-actions">
+                    <button class="btn btn-success" id="addStudentBtn">添加学生</button>
+                    <button class="btn btn-primary" id="importBtn">批量导入</button>
+                </div>
+            </div>
+            
+            <div class="card mb-20">
+                <div class="form-group">
+                    <label class="form-label">筛选班级</label>
+                    <select class="form-select" id="classFilter">
+                        <option value="">全部班级</option>
+                    </select>
+                </div>
+            </div>
+            
+            <div class="card">
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>姓名</th>
+                            <th>学号</th>
+                            <th>班级</th>
+                            <th>创建时间</th>
+                            <th>操作</th>
+                        </tr>
+                    </thead>
+                    <tbody id="studentTableBody">
+                        <tr><td colspan="6" class="text-center">加载中...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </main>
+    </div>
+    
+    <script src="/js/ui.js"></script>
+    <script src="/js/api.js"></script>
+    <script>
+        let classes = [];
+        
+        async function checkAuth() {
+            try {
+                const result = await API.auth.checkAuth();
+                document.getElementById('currentUser').textContent = result.data.username;
+            } catch (error) {
+                window.location.href = '/admin/login.html';
+            }
+        }
+        
+        async function loadClasses() {
+            try {
+                const result = await API.classes.list();
+                classes = result.data;
+                const select = document.getElementById('classFilter');
+                classes.forEach(cls => {
+                    const option = document.createElement('option');
+                    option.value = cls.id;
+                    option.textContent = cls.name;
+                    select.appendChild(option);
+                });
+            } catch (error) {
+                Toast.error('加载班级列表失败');
+            }
+        }
+        
+        async function loadStudents() {
+            try {
+                const classId = document.getElementById('classFilter').value;
+                const result = await API.students.list(classId || null);
+                const tbody = document.getElementById('studentTableBody');
+                
+                if (result.data.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="6" class="text-center">暂无学生</td></tr>';
+                    return;
+                }
+                
+                tbody.innerHTML = result.data.map(student => `
+                    <tr>
+                        <td>${student.id}</td>
+                        <td>${student.name}</td>
+                        <td>${student.student_no || '-'}</td>
+                        <td>${student.class_name}</td>
+                        <td>${new Date(student.created_at).toLocaleString()}</td>
+                        <td class="table-actions">
+                            <button class="btn btn-primary" onclick="editStudent(${student.id}, '${student.name}', '${student.student_no || ''}', ${student.class_id})">编辑</button>
+                            <button class="btn btn-danger" onclick="deleteStudent(${student.id}, '${student.name}')">删除</button>
+                        </td>
+                    </tr>
+                `).join('');
+            } catch (error) {
+                Toast.error('加载学生列表失败');
+            }
+        }
+        
+        document.getElementById('classFilter').addEventListener('change', loadStudents);
+        
+        document.getElementById('addStudentBtn').addEventListener('click', () => {
+            Modal.show({
+                title: '添加学生',
+                content: `
+                    <div class="form-group">
+                        <label class="form-label">班级</label>
+                        <select class="form-select" id="studentClass">
+                            ${classes.map(cls => `<option value="${cls.id}">${cls.name}</option>`).join('')}
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label"><span style="color:var(--error-color)">*</span> 姓名</label>
+                        <input type="text" class="form-input" id="studentName" placeholder="请输入姓名">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label"><span style="color:var(--error-color)">*</span> 学号</label>
+                        <input type="text" class="form-input" id="studentNo" placeholder="请输入学号">
+                    </div>
+                `,
+                confirmText: '添加',
+                onConfirm: async () => {
+                    const classId = document.getElementById('studentClass').value;
+                    const name = document.getElementById('studentName').value.trim();
+                    const studentNo = document.getElementById('studentNo').value.trim();
+                    
+                    if (!name) {
+                        Toast.error('请输入姓名');
+                        throw new Error('Validation failed');
+                    }
+                    
+                    if (!studentNo) {
+                        Toast.error('请输入学号');
+                        throw new Error('Validation failed');
+                    }
+                    
+                    Loading.show();
+                    try {
+                        await API.students.create(classId, name, studentNo);
+                        Loading.hide();
+                        Toast.success('添加成功');
+                        loadStudents();
+                    } catch (error) {
+                        Loading.hide();
+                        Toast.error(error.message);
+                        throw error;
+                    }
+                }
+            });
+        });
+        
+        document.getElementById('importBtn').addEventListener('click', () => {
+            const timestamp = Date.now();
+            const fileId = `csvFile_${timestamp}`;
+            const fileNameId = `fileName_${timestamp}`;
+            
+            Modal.show({
+                title: '批量导入学生',
+                content: `
+                    <div class="form-group">
+                        <label class="form-label">选择班级</label>
+                        <select class="form-select" id="importClass">
+                            ${classes.map(cls => `<option value="${cls.id}">${cls.name}</option>`).join('')}
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">上传CSV文件</label>
+                        <div class="file-upload" onclick="document.getElementById('${fileId}').click()">
+                            <div class="file-upload-text">点击选择文件或拖拽文件到此处</div>
+                            <div class="file-upload-text" style="font-size: 12px;">支持 CSV/Excel 格式,第一列为姓名,第二列为学号(必填)</div>
+                            <input type="file" id="${fileId}" accept=".csv,.txt,.xls,.xlsx" style="display:none">
+                            <div class="file-upload-button">选择文件</div>
+                        </div>
+                        <div id="${fileNameId}" style="margin-top: 10px; color: var(--text-secondary);"></div>
+                    </div>
+                `,
+                confirmText: '导入',
+                onConfirm: async () => {
+                    const classId = document.getElementById('importClass').value;
+                    const fileInput = document.getElementById(fileId);
+                    const file = fileInput.files[0];
+                    
+                    if (!file) {
+                        Toast.error('请选择文件');
+                        throw new Error('Validation failed');
+                    }
+                    
+                    Loading.show();
+                    try {
+                        const result = await API.students.import(classId, file);
+                        Loading.hide();
+                        Toast.success(`成功导入 ${result.data.count} 名学生`);
+                        loadStudents();
+                    } catch (error) {
+                        Loading.hide();
+                        Toast.error(error.message);
+                        throw error;
+                    }
+                }
+            });
+            
+            // 绑定事件到新生成的唯一ID元素
+            const fileInput = document.getElementById(fileId);
+            if (fileInput) {
+                fileInput.addEventListener('change', (e) => {
+                    const file = e.target.files[0];
+                    if (file) {
+                        const fileNameEl = document.getElementById(fileNameId);
+                        if (fileNameEl) {
+                            fileNameEl.textContent = `已选择: ${file.name}`;
+                        }
+                    }
+                });
+            }
+        });
+        
+        async function editStudent(id, name, studentNo, classId) {
+            Modal.show({
+                title: '编辑学生',
+                content: `
+                    <div class="form-group">
+                        <label class="form-label">班级</label>
+                        <select class="form-select" id="editClass">
+                            ${classes.map(cls => `<option value="${cls.id}" ${cls.id == classId ? 'selected' : ''}>${cls.name}</option>`).join('')}
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">姓名</label>
+                        <input type="text" class="form-input" id="editName" value="${name}">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label"><span style="color:var(--error-color)">*</span> 学号</label>
+                        <input type="text" class="form-input" id="editNo" value="${studentNo}">
+                    </div>
+                `,
+                confirmText: '保存',
+                onConfirm: async () => {
+                    const newClassId = document.getElementById('editClass').value;
+                    const newName = document.getElementById('editName').value.trim();
+                    const newNo = document.getElementById('editNo').value.trim();
+                    
+                    if (!newName) {
+                        Toast.error('请输入姓名');
+                        throw new Error('Validation failed');
+                    }
+                    
+                    if (!newNo) {
+                        Toast.error('请输入学号');
+                        throw new Error('Validation failed');
+                    }
+                    
+                    Loading.show();
+                    try {
+                        await API.students.update(id, newName, newNo, newClassId);
+                        Loading.hide();
+                        Toast.success('更新成功');
+                        loadStudents();
+                    } catch (error) {
+                        Loading.hide();
+                        Toast.error(error.message);
+                        throw error;
+                    }
+                }
+            });
+        }
+        
+        async function deleteStudent(id, name) {
+            Modal.confirm('确认删除', `确定要删除学生"${name}"吗?`, async () => {
+                Loading.show();
+                try {
+                    await API.students.delete(id);
+                    Loading.hide();
+                    Toast.success('删除成功');
+                    loadStudents();
+                } catch (error) {
+                    Loading.hide();
+                    Toast.error(error.message);
+                }
+            });
+        }
+        
+        document.getElementById('logoutBtn').addEventListener('click', async () => {
+            Modal.confirm('确认退出', '确定要退出登录吗?', async () => {
+                await API.auth.logout();
+                window.location.href = '/admin/login.html';
+            });
+        });
+        
+        checkAuth();
+        loadClasses().then(loadStudents);
+    </script>
+</body>
+</html>

@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>班级管理 - 随机点名系统</title>
+    <link rel="stylesheet" href="/css/main.css">
+    <link rel="stylesheet" href="/css/components.css">
+    <link rel="stylesheet" href="/css/admin.css">
+</head>
+<body>
+    <div class="admin-layout">
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <div class="sidebar-title">随机点名系统</div>
+                <div class="sidebar-user" id="currentUser">管理员</div>
+            </div>
+            <ul class="sidebar-menu">
+                <li><a href="/admin/dashboard.html">仪表盘</a></li>
+                <li><a href="/admin/classes.html" class="active">班级管理</a></li>
+                <li><a href="/admin/students.html">学生管理</a></li>
+                <li><a href="/admin/selection.html">抽选设置</a></li>
+                <li><a href="/admin/admins.html">管理员管理</a></li>
+            </ul>
+            <div class="sidebar-footer">
+                <button class="btn btn-secondary btn-block" id="logoutBtn">退出登录</button>
+            </div>
+        </aside>
+        
+        <main class="main-content">
+            <div class="page-header">
+                <h1 class="page-title">班级管理</h1>
+                <div class="page-actions">
+                    <button class="btn btn-primary" id="addClassBtn">创建班级</button>
+                </div>
+            </div>
+            
+            <div class="card">
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>班级名称</th>
+                            <th>学生数量</th>
+                            <th>创建时间</th>
+                            <th>操作</th>
+                        </tr>
+                    </thead>
+                    <tbody id="classTableBody">
+                        <tr><td colspan="5" class="text-center">加载中...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </main>
+    </div>
+    
+    <script src="/js/ui.js"></script>
+    <script src="/js/api.js"></script>
+    <script>
+        async function checkAuth() {
+            try {
+                const result = await API.auth.checkAuth();
+                document.getElementById('currentUser').textContent = result.data.username;
+            } catch (error) {
+                window.location.href = '/admin/login.html';
+            }
+        }
+        
+        async function loadClasses() {
+            try {
+                const result = await API.classes.list();
+                const tbody = document.getElementById('classTableBody');
+                
+                if (result.data.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="5" class="text-center">暂无班级</td></tr>';
+                    return;
+                }
+                
+                tbody.innerHTML = result.data.map(cls => `
+                    <tr>
+                        <td>${cls.id}</td>
+                        <td>${cls.name}</td>
+                        <td>${cls.student_count}</td>
+                        <td>${new Date(cls.created_at).toLocaleString()}</td>
+                        <td class="table-actions">
+                            <button class="btn btn-danger" onclick="deleteClass(${cls.id}, '${cls.name}')">删除</button>
+                        </td>
+                    </tr>
+                `).join('');
+            } catch (error) {
+                Toast.error('加载班级列表失败');
+            }
+        }
+        
+        document.getElementById('addClassBtn').addEventListener('click', () => {
+            Modal.show({
+                title: '创建班级',
+                content: `
+                    <div class="form-group">
+                        <label class="form-label">班级名称</label>
+                        <input type="text" class="form-input" id="className" placeholder="请输入班级名称">
+                    </div>
+                `,
+                confirmText: '创建',
+                onConfirm: async () => {
+                    const name = document.getElementById('className').value.trim();
+                    if (!name) {
+                        Toast.error('请输入班级名称');
+                        throw new Error('Validation failed'); // Prevent closing
+                    }
+                    
+                    Loading.show();
+                    try {
+                        await API.classes.create(name);
+                        Loading.hide();
+                        Toast.success('创建成功');
+                        loadClasses();
+                    } catch (error) {
+                        Loading.hide();
+                        Toast.error(error.message);
+                        throw error; // Prevent closing
+                    }
+                }
+            });
+        });
+        
+        async function deleteClass(id, name) {
+            Modal.confirm('确认删除', `确定要删除班级"${name}"吗？删除后该班级的所有学生和抽选记录也会被删除。`, async () => {
+                Loading.show();
+                try {
+                    await API.classes.delete(id);
+                    Loading.hide();
+                    Toast.success('删除成功');
+                    loadClasses();
+                } catch (error) {
+                    Loading.hide();
+                    Toast.error(error.message);
+                }
+            });
+        }
+        
+        document.getElementById('logoutBtn').addEventListener('click', async () => {
+            Modal.confirm('确认退出', '确定要退出登录吗?', async () => {
+                await API.auth.logout();
+                window.location.href = '/admin/login.html';
+            });
+        });
+        
+        checkAuth();
+        loadClasses();
+    </script>
+</body>
+</html>

@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>抽选设置 - 随机点名系统</title>
+    <link rel="stylesheet" href="/css/main.css">
+    <link rel="stylesheet" href="/css/components.css">
+    <link rel="stylesheet" href="/css/admin.css">
+</head>
+<body>
+    <div class="admin-layout">
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <div class="sidebar-title">随机点名系统</div>
+                <div class="sidebar-user" id="currentUser">管理员</div>
+            </div>
+            <ul class="sidebar-menu">
+                <li><a href="/admin/dashboard.html">仪表盘</a></li>
+                <li><a href="/admin/classes.html">班级管理</a></li>
+                <li><a href="/admin/students.html">学生管理</a></li>
+                <li><a href="/admin/selection.html" class="active">抽选设置</a></li>
+                <li><a href="/admin/admins.html">管理员管理</a></li>
+            </ul>
+            <div class="sidebar-footer">
+                <button class="btn btn-secondary btn-block" id="logoutBtn">退出登录</button>
+            </div>
+        </aside>
+        
+        <main class="main-content">
+            <div class="page-header">
+                <h1 class="page-title">抽选设置</h1>
+            </div>
+            
+            <div class="card mb-20">
+                <div class="form-group">
+                    <label class="form-label">选择班级</label>
+                    <select class="form-select" id="classSelect">
+                        <option value="">请选择班级</option>
+                    </select>
+                </div>
+            </div>
+            
+            <div id="selectionContent" class="hidden">
+                <div class="card mb-20">
+                    <div class="card-header">抽选统计</div>
+                    <div class="stats-grid">
+                        <div class="stat-card">
+                            <div class="stat-label">总人数</div>
+                            <div class="stat-value" id="totalCount">0</div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-label">已抽选</div>
+                            <div class="stat-value" id="selectedCount" style="color: var(--success-color);">0</div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-label">未抽选</div>
+                            <div class="stat-value" id="unselectedCount" style="color: var(--warning-color);">0</div>
+                        </div>
+                    </div>
+                    <div class="mt-20">
+                        <button class="btn btn-danger" id="resetBtn">重置抽选记录</button>
+                    </div>
+                </div>
+                
+                <div class="selection-lists">
+                    <div class="selection-list">
+                        <div class="selection-list-header">
+                            已抽选名单 <span class="badge badge-success" id="selectedBadge">0</span>
+                        </div>
+                        <ul class="selection-list-items" id="selectedList">
+                            <li class="text-center" style="color: var(--text-secondary);">暂无数据</li>
+                        </ul>
+                    </div>
+                    
+                    <div class="selection-list">
+                        <div class="selection-list-header">
+                            未抽选名单 <span class="badge badge-warning" id="unselectedBadge">0</span>
+                        </div>
+                        <ul class="selection-list-items" id="unselectedList">
+                            <li class="text-center" style="color: var(--text-secondary);">暂无数据</li>
+                        </ul>
+                    </div>
+                </div>
+                
+                <div class="card mt-20">
+                    <div class="card-header">手动设置抽选顺序</div>
+                    <p style="color: var(--text-secondary); margin-bottom: 15px;">从未抽选名单中选择学生,设置下次抽选顺序</p>
+                    <div id="nextSelectionArea"></div>
+                    <div class="mt-20">
+                        <button class="btn btn-primary" id="setNextBtn">保存设置</button>
+                        <button class="btn btn-secondary" id="clearNextBtn">清除设置</button>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+    
+    <script src="/js/ui.js"></script>
+    <script src="/js/api.js"></script>
+    <script>
+        let currentClassId = null;
+        let unselectedStudents = [];
+        let nextSelections = [];
+        
+        async function checkAuth() {
+            try {
+                const result = await API.auth.checkAuth();
+                document.getElementById('currentUser').textContent = result.data.username;
+            } catch (error) {
+                window.location.href = '/admin/login.html';
+            }
+        }
+        
+        async function loadClasses() {
+            try {
+                const result = await API.classes.list();
+                const select = document.getElementById('classSelect');
+                result.data.forEach(cls => {
+                    const option = document.createElement('option');
+                    option.value = cls.id;
+                    option.textContent = cls.name;
+                    select.appendChild(option);
+                });
+            } catch (error) {
+                Toast.error('加载班级列表失败');
+            }
+        }
+        
+        document.getElementById('classSelect').addEventListener('change', async (e) => {
+            currentClassId = e.target.value;
+            if (currentClassId) {
+                document.getElementById('selectionContent').classList.remove('hidden');
+                await loadSelectionStatus();
+            } else {
+                document.getElementById('selectionContent').classList.add('hidden');
+            }
+        });
+        
+        async function loadSelectionStatus() {
+            Loading.show();
+            try {
+                const result = await API.selection.getStatus(currentClassId);
+                const data = result.data;
+                
+                document.getElementById('totalCount').textContent = data.total;
+                document.getElementById('selectedCount').textContent = data.selected_count;
+                document.getElementById('unselectedCount').textContent = data.unselected_count;
+                document.getElementById('selectedBadge').textContent = data.selected_count;
+                document.getElementById('unselectedBadge').textContent = data.unselected_count;
+                
+                const selectedList = document.getElementById('selectedList');
+                if (data.selected.length === 0) {
+                    selectedList.innerHTML = '<li class="text-center" style="color: var(--text-secondary);">暂无数据</li>';
+                } else {
+                    selectedList.innerHTML = data.selected.map(s => `
+                        <li>
+                            ${s.name} ${s.student_no ? `(${s.student_no})` : ''}
+                            <span style="float: right; font-size: 12px; color: var(--text-secondary);">
+                                ${new Date(s.selected_at).toLocaleString()}
+                            </span>
+                        </li>
+                    `).join('');
+                }
+                
+                const unselectedList = document.getElementById('unselectedList');
+                unselectedStudents = data.unselected;
+                if (data.unselected.length === 0) {
+                    unselectedList.innerHTML = '<li class="text-center" style="color: var(--text-secondary);">暂无数据</li>';
+                } else {
+                    unselectedList.innerHTML = data.unselected.map(s => `
+                        <li>${s.name} ${s.student_no ? `(${s.student_no})` : ''}</li>
+                    `).join('');
+                }
+                
+                nextSelections = data.next_selections || [];
+                renderNextSelection();
+                
+                Loading.hide();
+            } catch (error) {
+                Loading.hide();
+                Toast.error('加载抽选状态失败');
+            }
+        }
+        
+        function renderNextSelection() {
+            const area = document.getElementById('nextSelectionArea');
+            if (unselectedStudents.length === 0) {
+                area.innerHTML = '<p style="color: var(--text-secondary);">没有未抽选的学生</p>';
+                return;
+            }
+            
+            // 过滤掉已经在大名单里的学生
+            const availableStudents = unselectedStudents.filter(s => !nextSelections.some(ns => ns.student_id == s.id));
+            
+            area.innerHTML = `
+                <div class="selection-order-container">
+                    <div class="available-students">
+                        <label class="form-label">待选学生 (点击加入顺序)</label>
+                        <div class="student-pool">
+                            ${availableStudents.map(s => `
+                                <div class="student-chip" onclick="addToNext(${s.id}, '${s.name}')">
+                                    ${s.name}
+                                </div>
+                            `).join('')}
+                            ${availableStudents.length === 0 ? '<div style="color:var(--text-secondary);font-size:12px;">已选完所有未抽选学生</div>' : ''}
+                        </div>
+                    </div>
+                    
+                    <div class="ordered-queue mt-20">
+                        <label class="form-label">已设顺序 (依次抽到谁)</label>
+                        <div id="selectedOrderQueue" class="order-queue">
+                            ${nextSelections.map((s, i) => `
+                                <div class="order-item">
+                                    <span class="order-index">${i + 1}</span>
+                                    <span class="order-name">${s.name}</span>
+                                    <span class="order-remove" onclick="removeFromNext(${i})">&times;</span>
+                                </div>
+                            `).join('')}
+                            ${nextSelections.length === 0 ? '<div style="color:var(--text-secondary);font-size:12px;padding:10px;">尚未设置顺序</div>' : ''}
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function addToNext(id, name) {
+            nextSelections.push({ student_id: id, name: name });
+            renderNextSelection();
+        }
+
+        function removeFromNext(index) {
+            nextSelections.splice(index, 1);
+            renderNextSelection();
+        }
+        
+        document.getElementById('setNextBtn').addEventListener('click', async () => {
+            if (!currentClassId) {
+                Toast.warning('请先选择班级');
+                return;
+            }
+            
+            if (nextSelections.length === 0) {
+                Toast.warning('请至少设置一个抽选顺序');
+                return;
+            }
+            
+            const selections = nextSelections.map(s => ({ student_id: s.student_id }));
+            
+            Loading.show();
+            try {
+                await API.selection.setNext(currentClassId, selections);
+                Loading.hide();
+                Toast.success('设置成功');
+                loadSelectionStatus();
+            } catch (error) {
+                Loading.hide();
+                Toast.error(error.message);
+            }
+        });
+        
+        document.getElementById('clearNextBtn').addEventListener('click', async () => {
+            Modal.confirm('确认清除', '确定要清除所有抽选顺序吗?', async () => {
+                Loading.show();
+                try {
+                    await API.selection.clearNext(currentClassId);
+                    Loading.hide();
+                    nextSelections = [];
+                    Toast.success('清除成功');
+                    loadSelectionStatus();
+                } catch (error) {
+                    Loading.hide();
+                    Toast.error(error.message);
+                }
+            });
+        });
+        
+        document.getElementById('resetBtn').addEventListener('click', () => {
+            Modal.confirm('确认重置', '确定要重置该班级的抽选记录吗？所有学生将回到未抽选状态。', async () => {
+                Loading.show();
+                try {
+                    await API.selection.reset(currentClassId);
+                    Loading.hide();
+                    Toast.success('重置成功');
+                    loadSelectionStatus();
+                } catch (error) {
+                    Loading.hide();
+                    Toast.error(error.message);
+                    throw error;
+                }
+            });
+        });
+        
+        document.getElementById('logoutBtn').addEventListener('click', async () => {
+            Modal.confirm('确认退出', '确定要退出登录吗?', async () => {
+                await API.auth.logout();
+                window.location.href = '/admin/login.html';
+            });
+        });
+        
+        checkAuth();
+        loadClasses();
+    </script>
+</body>
+</html>

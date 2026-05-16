@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>管理员登录 - 随机点名系统</title>
+    <link rel="stylesheet" href="/css/main.css">
+    <link rel="stylesheet" href="/css/components.css">
+    <style>
+        body {
+            height: 100vh;
+            margin: 0;
+            display: flex;
+            overflow: hidden;
+            background: #fff;
+        }
+        
+        .login-wrapper {
+            display: flex;
+            width: 100%;
+            height: 100%;
+        }
+        
+        /* 左侧品牌区 */
+        .brand-section {
+            flex: 1;
+            background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            padding: 40px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .brand-section::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23ffffff' fill-opacity='0.1'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+        }
+        
+        .brand-content {
+            position: relative;
+            z-index: 10;
+            text-align: center;
+        }
+
+        .brand-title {
+            font-size: 3.5rem;
+            font-weight: 800;
+            margin-bottom: 1.5rem;
+            text-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+
+        .brand-subtitle {
+            font-size: 1.25rem;
+            opacity: 0.9;
+            max-width: 400px;
+            line-height: 1.6;
+        }
+        
+        /* 右侧登录区 */
+        .login-section {
+            width: 500px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            padding: 60px;
+            background: white;
+            box-shadow: -10px 0 30px rgba(0,0,0,0.03);
+            position: relative;
+        }
+        
+        .login-header {
+            margin-bottom: 40px;
+        }
+
+        .login-title {
+            font-size: 2rem;
+            font-weight: 700;
+            color: var(--text-color);
+            margin-bottom: 10px;
+        }
+
+        .login-desc {
+            color: var(--text-secondary);
+        }
+        
+        .form-group {
+            margin-bottom: 24px;
+        }
+        
+        .form-input {
+            width: 100%;
+            padding: 12px 16px;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            font-size: 16px;
+            transition: all 0.2s;
+            background: #f9fafb;
+        }
+
+        .form-input:focus {
+            background: white;
+            border-color: var(--primary-color);
+            box-shadow: 0 0 0 4px rgba(79, 70, 229, 0.1);
+        }
+
+        .btn-login {
+            width: 100%;
+            padding: 14px;
+            font-size: 16px;
+            margin-top: 10px;
+            background: var(--primary-color);
+            transition: all 0.2s;
+        }
+
+        .btn-login:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(79, 70, 229, 0.3);
+        }
+        
+        .back-link {
+            text-align: center;
+            margin-top: 30px;
+            color: var(--text-secondary);
+            font-size: 14px;
+            text-decoration: none;
+        }
+        
+        .back-link:hover {
+            color: var(--primary-color);
+        }
+
+        @media (max-width: 768px) {
+            .brand-section {
+                display: none;
+            }
+            .login-section {
+                width: 100%;
+                padding: 30px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="login-wrapper">
+        <!-- 左侧品牌展示 -->
+        <div class="brand-section">
+            <div class="brand-content">
+                <h1 class="brand-title">随机点名</h1>
+                <p class="brand-subtitle">公正 · 高效 · 有趣<br>现代化课堂互动辅助系统</p>
+            </div>
+        </div>
+
+        <!-- 右侧登录表单 -->
+        <div class="login-section">
+            <div class="login-header">
+                <h2 class="login-title">欢迎回来</h2>
+                <p class="login-desc">请登录管理后台继续操作</p>
+            </div>
+            
+            <form id="loginForm">
+                <div class="form-group">
+                    <label class="form-label">用户名</label>
+                    <input type="text" class="form-input" id="username" placeholder="请输入管理员账号" required>
+                </div>
+                
+                <div class="form-group">
+                    <label class="form-label">密码</label>
+                    <input type="password" class="form-input" id="password" placeholder="请输入密码" required>
+                </div>
+                
+                <button type="submit" class="btn btn-primary btn-login">
+                    立即登录
+                </button>
+            </form>
+            
+            <a href="/" class="back-link">← 返回点名页面</a>
+        </div>
+    </div>
+    
+    <script src="/js/ui.js"></script>
+    <script src="/js/api.js"></script>
+    <script>
+        // 检查是否已登录
+        async function checkLogin() {
+            try {
+                await API.auth.checkAuth();
+                window.location.href = '/admin/dashboard.html';
+            } catch (error) {
+                // 未登录,继续显示登录页面
+            }
+        }
+        
+        // 登录表单提交
+        document.getElementById('loginForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const username = document.getElementById('username').value.trim();
+            const password = document.getElementById('password').value.trim();
+            
+            if (!username) {
+                Toast.error('请输入用户名');
+                return;
+            }
+            
+            if (!password) {
+                Toast.error('请输入密码');
+                return;
+            }
+            
+            Loading.show();
+            
+            try {
+                await API.auth.login(username, password);
+                Toast.success('登录成功');
+                setTimeout(() => {
+                    window.location.href = '/admin/dashboard.html';
+                }, 500);
+            } catch (error) {
+                Loading.hide();
+                Toast.error(error.message || '登录失败');
+            }
+        });
+        
+        // 初始化
+        checkLogin();
+    </script>
+</body>
+</html>
